@@ -57,7 +57,7 @@
 
 ---
 
-## 6. Scorecard Self-Assessment (Version 1)
+## 7.3 Scorecard Self-Assessment (Version 1)
 
 1. **Real user and workflow:** **Green** — Directly addresses my documented weekly fantasy football lineup and waiver wire decision workflow.
 2. **Data access:** **Green** — Sleeper's public read-only JSON API requires no API key and reliably syncs player and trending data into Supabase.
@@ -66,49 +66,11 @@
 5. **Grounding:** **Yellow** — The LLM must be strictly constrained via read-only database tools so it cites actual database records rather than guessing player stats or injury statuses.
 6. **Bounded autonomy:** **Green** — Database roles (`APP_DATABASE_URL` / `AGENT_DATABASE_URL`) and application rules enforce read-only behavior with zero roster-mutation permissions.
 7. **Evaluation:** **Yellow** — Success criteria are defined via baseline logs, but automated golden-question evals (`evals/`) and post-game accuracy checks are not yet built.
-8. **Measured value and cost:** **Yellow** — Free-tier hosting ($0) and a $20 prepaid API cap keep costs minimal, but actual time savings and decision-confidence gains have not yet been measured in live usage (will be tracked starting in Milestone 4).
-9. **Adoption:** **Yellow** — Designed directly around my personal weekly workflow, but real repeat adoption cannot be verified until the tool is built and used across weekly lineup decisions in later milestones.
+8. **Measured value and cost:** **Red** — Current evidence is zero live usage: while hosting is $0 and API spend is capped at $20, no actual time savings or confidence gains have been measured yet (tracking begins in Milestone 4).
+9. **Adoption:** **Red** — Current evidence is zero repeat usage: the tool is tailored to my personal workflow, but actual weekly adoption cannot be claimed until the dashboard and assistant are built and used in later milestones.
 10. **Governance and accountability:** **Green** — Human-in-the-loop approval is mandatory for all roster moves, and a disclaimer clarifies the system's advisory limits.
 
 ### Plans for the Weakest Factors
 * **Factor 3 (Data understanding):** *Plan:* Explicitly document missing fields and schema limitations in `docs/` and configure the system prompt to disclose when granular metrics (like snap counts, projections, or real-time beat-writer injury updates) are unavailable in the database so it never fabricates missing stats.
 * **Factor 7 (Evaluation):** *Plan:* Build a set of 10–15 golden test questions in `evals/` covering common start/sit and roster edge cases, and log weekly pre-game recommendations against actual post-game fantasy points starting in Milestone 5 to measure grounding and accuracy objectively.
-* **Factors 8 & 9 (Measured value & Adoption):** *Plan:* Track live usage duration, self-reported confidence, and repeat weekly usage in the Milestone 4+ usage log before moving either factor to Green.
-
----
-
-## 4. Early Cost Estimate
-* **Infrastructure & Hosting:** **$0/month** — Supabase (PostgreSQL database, free tier), GitHub Actions (scheduled data sync, free for public repositories), and Render (Streamlit web service, free tier, sleeps when idle).
-* **LLM API Usage:** Estimated at **$2–$5/month** during the active NFL season. Assuming ~15 queries per week (~60 queries/month) at ~$0.01–$0.03 per query using a lightweight model (e.g., Claude Haiku / GPT-4o-mini) with concise SQL context payloads, monthly spend stays well under $5.
-* **Hard Spending Cap:** **$20 prepaid API credit limit** configured on the LLM provider account before Milestone 5, with **auto-reload turned off**.
-* **Fallback When Cap Is Reached:** If the $20 credit limit is exhausted, the Streamlit app catches the API quota/billing error, disables the chat input box with a clear status banner, and falls back gracefully to the read-only SQL dashboard tables and saved views (Option B) so core data remains usable.
-
----
-
-## 5. Risks and Governance
-* **What happens if the system is wrong:** A flawed start/sit recommendation results in suboptimal fantasy points and potentially losing a weekly fantasy matchup. Financial and physical stakes are zero; the impact is strictly recreational.
-* **Who could be harmed or misled:** Primarily me as the team manager. If shared publicly on Render, other visitors could see inaccurate fantasy advice if they treat it as guaranteed sports analysis rather than an experimental tool.
-* **Data Privacy & Real People:** The database ingests public NFL player names, team affiliations, positions, and public Sleeper trending counts—no private user data, financial records, or personally identifiable information (PII) of private individuals is collected or exposed.
-* **Hard Autonomous Limits (What the AI must NEVER do):**
-  1. **Never submit or accept trade offers** on my behalf.
-  2. **Never add, drop, or claim players** on waivers without explicit manual action by me.
-  3. **Never modify or lock starting lineups** automatically—the agent operates strictly in read-only advisory mode.
-
----
-
-## 6. Scorecard Self-Assessment (Version 1)
-
-1. **Real user and workflow:** **Green** — Directly addresses my documented weekly fantasy football lineup and waiver wire decision workflow.
-2. **Data access:** **Green** — Sleeper's public read-only JSON API requires no API key and reliably syncs player and trending data into Supabase.
-3. **Data understanding:** **Yellow** — While core player and trending schemas are verified (including handling 240 records missing position fields), Sleeper's base endpoints lack deep snap-count and red-zone target metrics.
-4. **Freshness and monitoring:** **Green** — Scheduled GitHub Actions workflows keep the PostgreSQL database updated automatically ahead of weekly game locks.
-5. **Grounding:** **Yellow** — The LLM must be strictly constrained via read-only database tools so it cites actual database records rather than guessing player stats or injury statuses.
-6. **Bounded autonomy:** **Green** — Database roles (`APP_DATABASE_URL` / `AGENT_DATABASE_URL`) and application rules enforce read-only behavior with zero roster-mutation permissions.
-7. **Evaluation:** **Yellow** — Success criteria are defined via baseline logs, but automated golden-question evals (`evals/`) and post-game accuracy checks are not yet built.
-8. **Measured value and cost:** **Green** — Free-tier hosting ($0) and a $20 prepaid API cap ensure benefits easily outweigh minimal operating costs.
-9. **Adoption:** **Green** — Built specifically around my personal decision habits, reducing the >60% time overhead I currently spend gathering scattered information.
-10. **Governance and accountability:** **Green** — Human-in-the-loop approval is mandatory for all roster moves, and a disclaimer clarifies the system's advisory limits.
-
-### Plans for the Two Weakest Factors
-* **Factor 3 (Data understanding):** *Plan:* Explicitly document missing fields and schema limitations in `docs/` and configure the system prompt to disclose when granular metrics (like snap counts or real-time beat-writer injury updates) are unavailable in the database so it never fabricates missing stats.
-* **Factor 7 (Evaluation):** *Plan:* Build a set of 10–15 golden test questions in `evals/` covering common start/sit and injury edge cases, and log weekly pre-game recommendations against actual post-game fantasy points starting in Milestone 5 to measure grounding and accuracy objectively.
+* **Factors 8 & 9 (Measured value & Adoption):** *Plan:* Record live decision times, confidence scores, and weekly usage frequency in the Milestone 4+ usage log; keep both factors rated Red until repeated weekly usage demonstrates measurable time savings.
