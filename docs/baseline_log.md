@@ -1,30 +1,29 @@
 # Pipeline Execution Timestamp:
 
-Date/Time: Successfully executed via terminal (python ingest/fetch.py).
+Date/Time: Successfully executed via terminal (`python ingest/fetch.py`).
 
-Execution Time: Completed in 3.5 seconds (ok: 4, failed: 0, skipped: 1).
+Execution Time: Completed in 3.5 seconds (`ok: 4`, `failed: 0`, `skipped: 1`).
 
-# Endpoints & File Artifacts Generated (data/raw/):
+# Endpoints & File Artifacts Generated (`data/raw/`):
 
-state_nfl.json: 10 records retrieved (Shows active season 2026, week 8).
-
-trending_add.json: 50 records retrieved (Trending player additions).
-
-trending_drop.json: 50 records retrieved (Trending player drops).
-
-players_all.json: 12,229 records retrieved (Complete NFL player master list).
-
-Skipped Endpoint: League endpoints skipped cleanly due to unconfigured SLEEPER_LEAGUE_ID (as expected).
+* **`state_nfl.json`**: 10 records retrieved (Shows active season 2026, week 8).
+* **`trending_add.json`**: 50 records retrieved (Trending player additions).
+* **`trending_drop.json`**: 50 records retrieved (Trending player drops).
+* **`players_all.json`**: 12,229 records retrieved (Complete NFL player master list).
+* **Skipped Endpoint**: League endpoints skipped cleanly due to unconfigured `SLEEPER_LEAGUE_ID` (as expected).
 
 # Data Quality & Observations Log:
 
-Warning Handled: Noted that 240 players in the database lacked a position field (handled safely via dictionary lookups/defaults in the script).
+* **Warning Handled**: Noted that 240 players in the database lacked a `position` field (handled safely via dictionary lookups/defaults in the script).
+* **API Behavior Verified**: Confirmed that Sleeper uses a public, read-only format requiring zero API keys and responds with JSON payloads without pagination.
 
-API Behavior Verified: Confirmed that Sleeper uses a public, read-only format requiring zero API keys and responds with JSON payloads without pagination.
-Markdown
+---
+
 # Part D: Baseline Log & User Workflow Analysis
 
 ## Baseline Decision Log
+
+> **Note on Entry Provenance:** Entries from **Oct 13, Oct 18, and Oct 20** are marked **(Reconstructed)** from prior league activity, messages, and transaction timestamps; entries from **Oct 25 and Oct 27** are marked **(Live)** and were timed in real time as decisions occurred.
 
 | Date and decision | What you looked at | Time spent | What you wished you knew | Confidence (1–5) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -59,4 +58,4 @@ Markdown
 
 ### 5. One assumption about your own workflow that the log proved wrong.
 - **Initial Assumption:** I assumed most of my time was spent analyzing player statistics and box scores.
-- **Log Finding:** The log showed that over 60% of time was actually spent gathering scatte
+- **Log Finding:** The log showed that over 60% of my time was actually spent gathering scattered injury reports, beat-writer updates, and trending player context across multiple apps before I could even compare stats.
