@@ -7,11 +7,40 @@ from dotenv import load_dotenv
 load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+ALLOWED_POSITIONS = {"QB", "RB", "WR", "TE", "K", "DEF", "DL", "LB", "DB", "IDP", "UNK"}
+FALLBACK_POSITION = "UNK"
+
 
 def get_connection():
     if not DATABASE_URL:
         raise ValueError("DATABASE_URL environment variable is not set.")
     return psycopg2.connect(DATABASE_URL)
+
+
+def normalize_position(raw_position):
+    if isinstance(raw_position, str):
+        cleaned = raw_position.strip().upper()
+        if cleaned in ALLOWED_POSITIONS:
+            return cleaned
+    return FALLBACK_POSITION
+
+
+def _parse_int(val):
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
+def _parse_float(val):
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return None
 
 
 def load_data():
@@ -33,10 +62,10 @@ def load_data():
             for p_id, p in players_data.items():
                 if p.get("active") is True:
                     player_records.append((
-                        p_id,
+                        str(p_id),
                         p.get("first_name"),
                         p.get("last_name"),
-                        p.get("position"),
+                        normalize_position(p.get("position")),
                         p.get("team"),
                         json.dumps(p),
                     ))
@@ -83,7 +112,7 @@ def load_data():
             conn.commit()
             print(f"Processed {len(roster_records)} rosters (duplicates skipped).")
 
-        # --- 3. LOAD PLAYER STATS (UPSERT on conflict) ---
+        # --- 3. LOAD PLAYER STATS (UPSERT on player_id, week, season) ---
         print("Loading player stats...")
         stats_path = os.path.join("data", "raw", "player_stats.json")
         if os.path.exists(stats_path):
@@ -92,19 +121,34 @@ def load_data():
 
             stat_records = []
             for s in stats_data:
+                player_id = s.get("player_id")
+                week = _parse_int(s.get("week"))
+                season = _parse_int(s.get("season"))
+                points = _parse_float(s.get("points"))
+
+                if (
+                    player_id is None
+                    or week is None
+                    or season is None
+                    or points is None
+                    or not (1 <= week <= 18)
+                    or not (2020 <= season <= 2030)
+                    or points < -10.0
+                ):
+                    continue
+
                 stat_records.append((
-                    s.get("player_id"),
-                    s.get("roster_id"),
-                    s.get("week"),
-                    str(s.get("season")),
-                    s.get("points"),
+                    str(player_id),
+                    week,
+                    season,
+                    points,
                     json.dumps(s),
                 ))
 
             insert_stats_sql = """
-                INSERT INTO player_stats (player_id, roster_id, week, season, points, raw)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (player_id, roster_id, week, season)
+                INSERT INTO player_stats (player_id, week, season, points, raw)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (player_id, week, season)
                 DO UPDATE SET
                     points = EXCLUDED.points,
                     raw = EXCLUDED.raw;
