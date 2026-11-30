@@ -4,56 +4,50 @@ import sys
 import psycopg2
 from dotenv import load_dotenv
 
-load_dotenv()
-DATABASE_URL = os.getenv("DATABASE_URL")
 
-ALLOWED_POSITIONS = {"QB", "RB", "WR", "TE", "K", "DEF", "DL", "LB", "DB", "IDP", "UNK"}
-FALLBACK_POSITION = "UNK"
-
-
-def get_connection():
-    if not DATABASE_URL:
-        raise ValueError("DATABASE_URL environment variable is not set.")
-    return psycopg2.connect(DATABASE_URL)
+def normalize_position(pos):
+    if not pos:
+        return None
+    return str(pos).strip().upper()
 
 
-def normalize_position(raw_position):
-    if isinstance(raw_position, str):
-        cleaned = raw_position.strip().upper()
-        if cleaned in ALLOWED_POSITIONS:
-            return cleaned
-    return FALLBACK_POSITION
-
-
-def _parse_int(val):
-    if val is None or isinstance(val, bool):
+def _parse_int(value):
+    if value is None:
         return None
     try:
-        return int(val)
+        return int(value)
     except (ValueError, TypeError):
         return None
 
 
-def _parse_float(val):
-    if val is None or isinstance(val, bool):
+def _parse_float(value):
+    if value is None:
         return None
     try:
-        return float(val)
+        return float(value)
     except (ValueError, TypeError):
         return None
 
 
-def load_data():
+def get_db_connection():
+    load_dotenv()
+    db_url = os.environ.get("DATABASE_URL")
+    if not db_url:
+        raise RuntimeError("DATABASE_URL environment variable is not set.")
+    return psycopg2.connect(db_url)
+
+
+def main():
     conn = None
     cur = None
 
     try:
-        conn = get_connection()
+        conn = get_db_connection()
         cur = conn.cursor()
 
-        # --- 1. LOAD ACTIVE PLAYERS (No Duplicates) ---
-        print("Loading active players...")
-        players_path = os.path.join("data", "raw", "players_all.json")
+        # --- 1. LOAD PLAYERS (UPSERT on player_id when changed) ---
+        print("Loading players...")
+        players_path = os.path.join("data", "raw", "players.json")
         if os.path.exists(players_path):
             with open(players_path, "r", encoding="utf-8") as f:
                 players_data = json.load(f)
@@ -73,7 +67,19 @@ def load_data():
             insert_players_sql = """
                 INSERT INTO players (player_id, first_name, last_name, position, team, raw)
                 VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (player_id) DO NOTHING;
+                ON CONFLICT (player_id)
+                DO UPDATE SET
+                    first_name = EXCLUDED.first_name,
+                    last_name = EXCLUDED.last_name,
+                    position = EXCLUDED.position,
+                    team = EXCLUDED.team,
+                    raw = EXCLUDED.raw
+                WHERE
+                    players.first_name IS DISTINCT FROM EXCLUDED.first_name
+                    OR players.last_name IS DISTINCT FROM EXCLUDED.last_name
+                    OR players.position IS DISTINCT FROM EXCLUDED.position
+                    OR players.team IS DISTINCT FROM EXCLUDED.team
+                    OR players.raw IS DISTINCT FROM EXCLUDED.raw;
             """
 
             batch_size = 500
@@ -82,9 +88,9 @@ def load_data():
                 cur.executemany(insert_players_sql, batch)
                 conn.commit()
 
-            print(f"Processed {len(player_records)} active players (duplicates skipped).")
+            print(f"Processed {len(player_records)} active players (UPSERT complete).")
 
-        # --- 2. LOAD ROSTERS (No Duplicates) ---
+        # --- 2. LOAD ROSTERS (UPSERT on roster_id when changed) ---
         print("Loading rosters...")
         rosters_path = os.path.join("data", "raw", "rosters.json")
         if os.path.exists(rosters_path):
@@ -93,7 +99,7 @@ def load_data():
 
             roster_records = []
             for r in rosters_data:
-                settings = r.get("settings", {})
+                settings = r.get("settings", {}) or {}
                 roster_records.append((
                     r.get("roster_id"),
                     r.get("league_id"),
@@ -106,11 +112,23 @@ def load_data():
             insert_rosters_sql = """
                 INSERT INTO rosters (roster_id, league_id, owner_id, wins, losses, raw)
                 VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (roster_id) DO NOTHING;
+                ON CONFLICT (roster_id)
+                DO UPDATE SET
+                    league_id = EXCLUDED.league_id,
+                    owner_id = EXCLUDED.owner_id,
+                    wins = EXCLUDED.wins,
+                    losses = EXCLUDED.losses,
+                    raw = EXCLUDED.raw
+                WHERE
+                    rosters.league_id IS DISTINCT FROM EXCLUDED.league_id
+                    OR rosters.owner_id IS DISTINCT FROM EXCLUDED.owner_id
+                    OR rosters.wins IS DISTINCT FROM EXCLUDED.wins
+                    OR rosters.losses IS DISTINCT FROM EXCLUDED.losses
+                    OR rosters.raw IS DISTINCT FROM EXCLUDED.raw;
             """
             cur.executemany(insert_rosters_sql, roster_records)
             conn.commit()
-            print(f"Processed {len(roster_records)} rosters (duplicates skipped).")
+            print(f"Processed {len(roster_records)} rosters (UPSERT complete).")
 
         # --- 3. LOAD PLAYER STATS (UPSERT on player_id, week, season) ---
         print("Loading player stats...")
@@ -173,4 +191,4 @@ def load_data():
 
 
 if __name__ == "__main__":
-    load_data()
+    main()
