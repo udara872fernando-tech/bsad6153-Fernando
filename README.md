@@ -1,8 +1,8 @@
-# BSAD 6153 Project: &lt;your project name&gt;
+# BSAD 6153 Project: <your project name>
 
 **Student:** Udara Fernando
 **My decision:** Which players to start in my weekly Fantasy Football lineup (specifically WR/RB/TE/FLEX / QB / Defense streaming spots) based on matchup metrics and projections
-**Website:** &lt;your domain, from Week 4&gt;
+**Website:** <your domain, from Week 4>
 
 This repository is one complete AI system, built over eight weeks: a real API, synced on a schedule into a
 PostgreSQL database, shown on a public website, with a chatbot and an agent that answer and act from your
@@ -31,7 +31,7 @@ every command before you approve it, and keep auto-approve off.
 5. **Check everything:** `python scripts/check_setup.py` should end with `Setup OK`.
 6. **Try the website:** `streamlit run app/streamlit_app.py` opens it in your browser. Press Ctrl+C to stop it.
 
-### Working with your AI agent
+## Working with your AI agent
 
 - **You approve every command.** Read it first, and if you don't understand it, ask the agent what it does.
 - **Ask for a plan before code:** "Before writing anything, tell me your plan."
@@ -45,13 +45,13 @@ every command before you approve it, and keep auto-approve off.
 
 | Folder | What goes there | When |
 |---|---|---|
-| `ingest/` | Fetch, load, and sync code | Weeks 1&ndash;3 |
-| `db/` | `schema.sql`, `roles.sql`, `queries.sql` | Weeks 2&ndash;6 |
+| `ingest/` | Fetch, load, and sync code | Weeks 1–3 |
+| `db/` | `schema.sql`, `roles.sql`, `queries.sql` | Weeks 2–6 |
 | `docs/` | Data dictionary, logs, reports (see `docs/README.md`) | Every week |
-| `evals/` | Golden questions and evaluation runs | Weeks 3&ndash;7 |
-| `app/` | Your website (Streamlit) | Weeks 4&ndash;6 |
+| `evals/` | Golden questions and evaluation runs | Weeks 3–7 |
+| `app/` | Your website (Streamlit) | Weeks 4–6 |
 | `examples/` | A reference tool-using chatbot loop | Week 5 |
-| `scripts/` | Setup and database checks | Weeks 0&ndash;2 |
+| `scripts/` | Setup and database checks | Weeks 0–2 |
 | `data/sample/` | A small sample of raw API data (large downloads go in `data/raw/`, which Git ignores) | Week 1 |
 
 ## Secrets: where each one lives
@@ -71,12 +71,12 @@ every command before you approve it, and keep auto-approve off.
 ## Deploying on Render (Week 4)
 
 1. Claim your free domain through the GitHub Student Developer Pack.
-2. In Render, choose **New &gt; Blueprint**, pick this repository, and enter each secret when asked.
+2. In Render, choose **New > Blueprint**, pick this repository, and enter each secret when asked.
    (`render.yaml` describes the service.) Or create a **Web Service** by hand with:
-   - Build command: `pip install -r requirements.txt`
-   - Start command: `streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true`
-   - Environment variables: `PYTHON_VERSION=3.12.4`, `APP_DATABASE_URL`, and later your LLM key and `APP_PASSWORD`
-3. Under **Settings &gt; Custom Domains**, add your domain, then add the DNS records Render shows you at your
+- Build command: `pip install -r requirements.txt`
+- Start command: `streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true`
+- Environment variables: `PYTHON_VERSION=3.12.4`, `APP_DATABASE_URL`, and later your LLM key and `APP_PASSWORD`
+3. Under **Settings > Custom Domains**, add your domain, then add the DNS records Render shows you at your
    registrar. Ask your agent to explain each record before you add it. HTTPS turns on automatically.
 4. Free services sleep when idle and take about a minute to wake. Say so on your site.
 
@@ -106,3 +106,6 @@ every command before you approve it, and keep auto-approve off.
 ## Credits
 
 <!-- Your data API's required attribution, plus any open-source code or samples you used. -->
+
+## Automated Data Sync Schedule
+The GitHub Actions workflow (`.github/workflows/sync.yml`) runs every 6 hours (`0 */6 * * *`) to balance keeping fantasy player and game data current on game days while staying well within API rate limits. A `workflow_dispatch` trigger is also included to allow manual test runs when needed.
