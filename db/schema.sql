@@ -15,3 +15,16 @@ CREATE TABLE IF NOT EXISTS sync_runs (
     error_message TEXT,
     trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual'))
 );
+
+-- 3. Allow OL and additional NFL roster positions in players.position
+ALTER TABLE players DROP CONSTRAINT IF EXISTS chk_players_position;
+
+ALTER TABLE players ADD CONSTRAINT chk_players_position
+CHECK (
+    position IN (
+        'QB', 'RB', 'FB', 'WR', 'TE',
+        'K', 'P', 'LS',
+        'OL', 'OT', 'OG', 'C',
+        'DEF', 'DL', 'LB', 'DB', 'IDP', 'UNK'
+    )
+);
