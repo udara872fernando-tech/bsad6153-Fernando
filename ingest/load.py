@@ -37,13 +37,70 @@ def get_db_connection():
     return psycopg2.connect(db_url)
 
 
+def _get_trigger():
+    return "schedule" if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else "manual"
+
+
+def _record_failure_in_sync_runs(run_id, error_message, active_conn=None):
+    if run_id is None:
+        return
+
+    trimmed_error = (error_message or "")[:4000]
+    sql = """
+        UPDATE sync_runs
+        SET finished_at = NOW(),
+            status = 'failed',
+            error_message = %s
+        WHERE run_id = %s;
+    """
+
+    if active_conn is not None:
+        try:
+            active_conn.rollback()
+            with active_conn.cursor() as err_cur:
+                err_cur.execute(sql, (trimmed_error, run_id))
+            active_conn.commit()
+            return
+        except Exception:
+            try:
+                active_conn.rollback()
+            except Exception:
+                pass
+
+    fallback_conn = None
+    try:
+        fallback_conn = get_db_connection()
+        with fallback_conn.cursor() as err_cur:
+            err_cur.execute(sql, (trimmed_error, run_id))
+        fallback_conn.commit()
+    except Exception:
+        pass
+    finally:
+        if fallback_conn is not None:
+            fallback_conn.close()
+
+
 def main():
     conn = None
     cur = None
+    run_id = None
+    records_fetched = 0
 
     try:
         conn = get_db_connection()
         cur = conn.cursor()
+
+        trigger = _get_trigger()
+        cur.execute(
+            """
+            INSERT INTO sync_runs (started_at, status, trigger, records_fetched, records_inserted, records_updated, error_message)
+            VALUES (NOW(), 'partial', %s, 0, 0, 0, NULL)
+            RETURNING run_id;
+            """,
+            (trigger,),
+        )
+        run_id = cur.fetchone()[0]
+        conn.commit()
 
         # --- 1. LOAD PLAYERS (UPSERT on player_id when changed) ---
         print("Loading players...")
@@ -51,6 +108,8 @@ def main():
         if os.path.exists(players_path):
             with open(players_path, "r", encoding="utf-8") as f:
                 players_data = json.load(f)
+
+            records_fetched += len(players_data) if isinstance(players_data, dict) else 0
 
             player_records = []
             for p_id, p in players_data.items():
@@ -97,6 +156,8 @@ def main():
             with open(rosters_path, "r", encoding="utf-8") as f:
                 rosters_data = json.load(f)
 
+            records_fetched += len(rosters_data) if isinstance(rosters_data, list) else 0
+
             roster_records = []
             for r in rosters_data:
                 settings = r.get("settings", {}) or {}
@@ -137,6 +198,8 @@ def main():
             with open(stats_path, "r", encoding="utf-8") as f:
                 stats_data = json.load(f)
 
+            records_fetched += len(stats_data) if isinstance(stats_data, list) else 0
+
             stat_records = []
             for s in stats_data:
                 player_id = s.get("player_id")
@@ -175,11 +238,23 @@ def main():
             conn.commit()
             print(f"Processed {len(stat_records)} player stats (UPSERT complete).")
 
+        cur.execute(
+            """
+            UPDATE sync_runs
+            SET finished_at = NOW(),
+                status = 'success',
+                records_fetched = %s,
+                error_message = NULL
+            WHERE run_id = %s;
+            """,
+            (records_fetched, run_id),
+        )
+        conn.commit()
+
         print("Data loading completed successfully without duplicates!")
 
     except Exception as e:
-        if conn is not None:
-            conn.rollback()
+        _record_failure_in_sync_runs(run_id, str(e), active_conn=conn)
         print(f"Error loading data: {e}", file=sys.stderr)
         raise
 
