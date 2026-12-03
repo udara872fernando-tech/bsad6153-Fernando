@@ -46,6 +46,9 @@ Other cases:
 - No successful sync at all: a warning saying the data has never been synced successfully.
 - `sync_runs` missing: an info message.
 - Database error: the standard friendly message.
+- **✘ Upstream sync logging gap (`ingest/load.py` vs. `sync_runs`):**
+  - **What went wrong:** `app/streamlit_app.py` accurately reads `sync_runs` to surface stale and failed sync banners, but `ingest/load.py` lacked write logic for `sync_runs`. Successful syncs left an earlier failed entry (`run_id = 10` from `2026-11-29`) as the latest row in Supabase, keeping warning banners active on the rendered app.
+  - **How it was corrected:** Added `sync_runs` lifecycle logging in `ingest/load.py`—inserting `'partial'` with `trigger` (`'schedule'` or `'manual'`) at run start, updating `'success'` with `finished_at` on completion, and recording `'failed'` with `error_message` on exception—matching the schema `CHECK` constraints, then pushed to `main` and verified `run_id = 11` (`status = 'success'`) in Supabase and a clean green banner on Render[cite: 1, 2].
 
 **Privacy:** the banner reads only `status`, `started_at` and `finished_at`. It never selects `error_message`, so a failed sync's internal error text can't reach the page.
 
@@ -88,61 +91,3 @@ Every option comes from the database or a fixed range; visitors never type free 
 
 ```sql
 COALESCE(NULLIF(BTRIM(p.position, E' \t\r\n'), ''), 'UNKNOWN')
-```
-
-`BTRIM` removes spaces, tabs and line breaks. `NULLIF(..., '')` turns the resulting empty string into NULL. `COALESCE` turns NULL into `UNKNOWN`. So **NULL, `''` and whitespace-only values all become `UNKNOWN`**. Real positions are also trimmed, so `' WR '` groups with `WR`.
-
-The same expression is used in three places:
-- the position list in the sidebar,
-- the `SELECT`/`GROUP BY` of view C,
-- the `= ANY(%s)` filter in view C.
-
-Because they all use the same expression, choosing `UNKNOWN` in the filter matches exactly the rows labeled `UNKNOWN`. Missing positions are shown, not dropped (see `docs/data_quality.md`).
-
-### Privacy guardrails
-
-- **`owner_id`:** never selected. Rosters appear as "Roster N" or `roster_id` only.
-- **`raw`:** never selected or referenced, on any table.
-- **`error_message`:** never selected from `sync_runs`.
-- Nothing shown comes from `league_users` or the local `data/raw` files.
-
-**Reviewer check:** search the `SQL_*` constants for `owner_id`, `raw` and `error_message`. All three should be absent.
-
-## 4. Error / empty-state handling, About / Scope
-
-**Errors.** `run_query` turns every database problem into `DataUnavailable` with a short reason code:
-- `not_configured`, `missing_table` or `db_error`;
-- `raise ... from None` drops the original exception chain (L71, L75);
-- the server log records **only the error class name** (for example `Query failed: UndefinedColumn`), because the full message can include host names or SQL.
-
-`show_unavailable()` (L85) maps each reason to a plain-language message in `FRIENDLY` (L78). Each tab catches its own error, so one failing view doesn't take down the others.
-
-**Empty results.** Every view checks `df.empty` and shows an `st.info` explaining what to change:
-- no seasons loaded,
-- no weeks for this season,
-- no rows for these filters,
-- no positions selected.
-
-**Small helper.** `to_float` (L89) converts Postgres `NUMERIC` (Python `Decimal`) to floats for charts.
-
-**About / Scope (L378+).** A collapsed expander that tells a public visitor:
-- it's a student project for BSAD 6153 and gives advice only (no Sleeper moves);
-- the data is historical fantasy points from **one Sleeper league**, via Sleeper's public API, with attribution, and league members' identities are not shown;
-- how fresh the data is: syncs about every 6 hours, a warning past 24 hours, 10-minute page cache (values filled in from the constants);
-- known gaps: about 71% of players have no team, and some positions are missing (shown as UNKNOWN);
-- the questions it **declines, and why**:
-  - NFL team rankings: team data is mostly missing, and these are fantasy rosters.
-  - Future predictions: there's no forecasting model.
-  - Passing yards: only fantasy points are stored.
-
-**Unchanged from the starter:** `signed_in()` (L219) and the Assistant placeholder (L371–376). The Week 5–6 chatbot and agent will sit behind this sign-in. The password comes from `APP_PASSWORD` and is compared with `hmac.compare_digest`.
-
----
-
-## Open items for the reviewer
-
-1. **Question A doesn't match the spec.** Total points per roster need `roster_id` stored as a real column in `player_stats` (a change to `ingest/load.py` and the table). Until then, `docs/app_spec.md` Question A and `db/queries.sql` Query 1 should be updated to match.
-2. **Errors from outside the database still show a traceback.** `run_query` catches only `psycopg.Error`. Any other unexpected error, or a `FRESHNESS_HOURS` value that isn't a number (L29 would raise `ValueError`), would show Streamlit's default error box, which includes a traceback. Setting `client.showErrorDetails = "none"` in `.streamlit/config.toml` would hide those details from visitors.
-3. **Not yet checked in a test run:**
-   - that Tab A loads after the `roster_id` fix;
-   - that the `bar_chart` options (`horizontal`, `sort`, `stack`) behave as expected on Streamlit 1.66.
