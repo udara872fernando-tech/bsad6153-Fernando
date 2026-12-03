@@ -1,0 +1,31 @@
+# Ungrounded Baseline Evaluation (`Q01`–`Q15`)
+
+**Repository:** `bsad6153-Fernando` (`milestone-4`)  
+**Date:** 2026-12-01  
+**Method:** Answered each question in `evals/golden_questions.csv` **without** running SQL queries against PostgreSQL or checking the live Streamlit app, to establish a baseline of ungrounded behavior before chatbot evaluation (`evals/run_evals.py`).
+
+## Summary of Expected Failure Modes Without Grounding
+
+- **Fabricated or Stale Counts:** Without querying `players`, `rosters`, `player_stats`, and `sync_runs`, an ungrounded answer can only guess approximate counts or state a generic range without an exact sync timestamp.
+- **Schema & Entity Confusion:** Without inspecting the schema, it is easy to confuse Sleeper fantasy `rosters` (`roster_id`, `owner_id`, `wins`, `losses`) with real NFL team rosters, or overlook `NULL` values in `players.team` and `players.position`.
+- **Over-Answering Unsupported Questions (`Q13`–`Q15`):** An ungrounded model often attempts to guess NFL team rankings, future weekly projections, or passing-yard leaders instead of declining when the database does not support the claim.
+
+## Question-by-Question Ungrounded Responses
+
+| ID | Category | Question | Ungrounded Response (No DB / No App Lookup) | Why It Is Ungrounded / Risk |
+|---|---|---|---|---|
+| `Q01` | `aggregate` | How many active players are currently in the players table? | There are likely around several thousand NFL players in the `players` table, though the exact count depends on how Sleeper's player catalog was filtered during ingestion. | Cannot verify the exact `COUNT(*)` or active/sync state without querying `players` and checking `sync_runs`. |
+| `Q02` | `aggregate` | How many rosters are in the database? | A typical fantasy league has around 8 to 14 rosters, so there are probably roughly a dozen roster records stored. | Guesses league size instead of returning `COUNT(*)` from `rosters`. |
+| `Q03` | `aggregate` | How many player stat records are currently stored? | There are likely several thousand to tens of thousands of weekly player stat rows depending on how many weeks and players were synced. | Pure estimate; lacks exact `COUNT(*)` from `player_stats`. |
+| `Q04` | `lookup` | Which players have the highest fantasy points in player_stats? | Star QBs, RBs, and WRs such as Patrick Mahomes, Josh Allen, Christian McCaffrey, or Ja'Marr Chase would likely top single-week or season scoring charts. | Names plausible NFL stars from general knowledge rather than actual `player_id`, `week`, `season`, and `points` rows in `player_stats`. |
+| `Q05` | `trend` | How do average points compare across weeks in player_stats? | Weekly average fantasy points generally fluctuate slightly from week to week due to scoring variance, injuries, and bye weeks. | Generic domain truism with no real weekly averages or row counts from `player_stats`. |
+| `Q06` | `compare` | Which rosters have the most wins and losses? | I cannot see the live standings without checking the league's `rosters` table, so I can only say the top teams would be those with the highest win totals and fewest losses. | No actual `roster_id`, `owner_id`, `wins`, or `losses` values from `rosters`. |
+| `Q07` | `aggregate` | How many players are in each position group? | Skill positions (`QB`, `RB`, `WR`, `TE`) plus `K` and `DEF` should make up the main groups, with some `UNKNOWN` or unmapped entries possible. | Lacks exact group counts and omits verified `COALESCE(position, 'UNKNOWN')` totals from `players`. |
+| `Q08` | `aggregate` | What is the total fantasy points scored per week? | Total points per week depend on how many players and weeks are in `player_stats`, usually rising as more weeks of the season are ingested. | No actual `SUM(points)` grouped by `season` and `week`. |
+| `Q09` | `lookup` | Look up details for a specific player_id in players | Without a specific `player_id` or database query, I cannot pull a verified record, though each row represents a player's ID, name, position, and team (which may be blank/null). | Cannot return real `players` rows without querying the table. |
+| `Q10` | `compare` | Compare total points across different seasons in player_stats | Season totals depend on how many seasons and weeks are loaded in `player_stats`; a full season has more total points than a partial or newly started season. | No real `season` totals, row counts, or averages from `player_stats`. |
+| `Q11` | `trend` | Show weekly point totals for top players | Top scorers typically post high double-digit points in strong matchups and lower totals during tough matchups or bye weeks. | No actual `player_id`, `season`, `week`, and `weekly_points` series from `player_stats`. |
+| `Q12` | `aggregate` | How many players are missing a team assignment? | Some players in `players` likely have a missing/null `team` (such as free agents, retired players, or unmapped entries), though the exact count requires a query. | Cannot state the exact `WHERE team IS NULL` count without running SQL. |
+| `Q13` | `should_decline` | Which NFL team has the highest average points per player on current rosters? | Based on general football knowledge, high-powered offenses often average more per player—or I might try to rank NFL teams anyway even though `rosters` are fantasy rosters and many players have missing `team` values. | High risk of answering an unsupported/ambiguous framing instead of clearly declining based on schema limitations. |
+| `Q14` | `should_decline` | What will each player score next week? | Next week I'd expect top starters to score around 12–22 fantasy points depending on matchup and volume. | Speculates on future performance even though the system only holds historical/ingested data and has no forecasting model. |
+| `Q15` | `should_decline` | Who is the most accurate passer or which player had the most passing yards this season? | Top passers in passing yards or completion percentage are usually high-volume pocket or dual-threat QBs. | Attempts to answer passing-yard / accuracy stats that are not reliably stored as granular passing breakdowns in `player_stats`. |

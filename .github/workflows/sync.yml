@@ -26,5 +26,8 @@ jobs:
       - name: Run data sync script
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SLEEPER_LEAGUE_ID: ${{ secrets.SLEEPER_LEAGUE_ID }}
+          SYNC_TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
         run: |
+          python ingest/fetch.py
           python ingest/load.py
