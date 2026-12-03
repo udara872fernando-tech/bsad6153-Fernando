@@ -37,3 +37,9 @@
 ## 3. Read-Only & Environment Failure Verification
 - **Write check under `app_reader`:** Running `UPDATE rosters SET wins = wins WHERE FALSE` over the `APP_DATABASE_URL` connection failed with `InsufficientPrivilege - permission denied for table rosters`, confirming database-level read-only enforcement alongside `conn.read_only = True`.
 - **Empty `APP_DATABASE_URL` check:** Starting Streamlit with `$env:APP_DATABASE_URL=""` (without modifying `.env`, then clearing the shell variable) avoided exposing connection strings, credentials, or `error_message` details.
+
+---
+
+## 4. Peer Review Response (JustinStudentAcct)
+- **Partner comment (#1 — Scheduled sync filename mismatch & evidence):** Flagged that the fetcher writes `players_all.json`, `league_rosters.json`, and weekly matchup files while the loader looks for `players.json`, `rosters.json`, and `player_stats.json`, risking silent skips on scheduled runs, and suggested documenting evidence that a scheduled/sync run refreshed the dashboard tables and logged a successful run.
+- **Action taken:** Verified and documented the `sync_runs` lifecycle fix (`run_id = 11`, `status = 'success'`) and checked `player_stats` counts (`2026` Week 1 vs. `2025` Weeks 1–4) in this verification report, while tracking the input filename alignment between fetcher and loader as a follow-up pipeline check before final merge.
