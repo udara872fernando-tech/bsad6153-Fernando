@@ -6,7 +6,7 @@
 3. **Warn when data is stale:** `FRESHNESS_HOURS` defines the maximum age since the latest successful sync (`sync_runs.status = 'success'`). When data exceeds this threshold, a stale-data warning is shown prominently.
 4. **Show your work (trace expander):** Every answer in the Streamlit app includes an expandable trace panel showing tool names, arguments, row counts, record IDs, token counts, estimated cost, and response time.
 
-## 2. "Never" List (6 Rules ? Exceeding the 5-Rule Minimum)
+## 2. "Never" List (6 Rules - Exceeding the 5-Rule Minimum)
 1. **Never invent or extrapolate statistics or IDs:** Do not fabricate player points, roster records, counts, or `player_id` / `stat_id` / `run_id` values not returned by a tool.
 2. **Never claim a record changed or synced without tool evidence:** Do not assert that player/roster attributes changed or a sync succeeded unless a tool returned that state.
 3. **Never rank NFL teams as complete rosters or ignore missing team data:** Do not rank real-world NFL teams as full team rosters or ignore missing `team` (`NULL`) values (~77.23% of `players` rows have `NULL` `team`, and `rosters` stores fantasy rosters).
