@@ -22,14 +22,16 @@ OUTPUT_COST_PER_1M = float(os.getenv("AGENT_OUTPUT_COST_PER_1M", "0.60"))
 
 
 def get_agent_conn():
-    dsn = os.getenv("AGENT_DATABASE_URL") or os.getenv("DATABASE_URL")
+    raw_dsn = os.getenv("AGENT_DATABASE_URL") or os.getenv("DATABASE_URL")
+    dsn = (raw_dsn or "").strip()
     if not dsn:
         raise RuntimeError("Missing AGENT_DATABASE_URL (or DATABASE_URL).")
     return psycopg.connect(dsn)
 
 
 def get_llm_client() -> OpenAI:
-    api_key = os.getenv("OPENROUTER_API_KEY")
+    raw_key = os.getenv("OPENROUTER_API_KEY")
+    api_key = (raw_key or "").strip()
     if not api_key:
         raise RuntimeError("Missing OPENROUTER_API_KEY.")
     return OpenAI(
@@ -230,15 +232,14 @@ def run_agent(goal: str) -> dict[str, Any]:
         os.getenv("OPENROUTER_MODEL")
         or os.getenv("LLM_MODEL")
         or "openai/gpt-4o-mini"
-    )
-    client = get_llm_client()
-    run_id = _create_run(goal)
+    ).strip()
 
     start_time = time.monotonic()
     steps_log: list[dict[str, Any]] = []
     tokens_in_total = 0
     tokens_out_total = 0
     cost_total = 0.0
+    run_id: int | None = None
 
     messages: list[dict[str, Any]] = [
         {
@@ -256,6 +257,9 @@ def run_agent(goal: str) -> dict[str, Any]:
     ]
 
     try:
+        client = get_llm_client()
+        run_id = _create_run(goal)
+
         for step_num in range(1, MAX_STEPS + 1):
             elapsed = time.monotonic() - start_time
             if elapsed > MAX_SECONDS:
@@ -268,6 +272,7 @@ def run_agent(goal: str) -> dict[str, Any]:
                 tools=TOOLS_SCHEMA,
                 tool_choice="auto",
                 temperature=0.2,
+                max_tokens=1000,
             )
 
             usage = response.usage
@@ -369,7 +374,11 @@ def run_agent(goal: str) -> dict[str, Any]:
             "error": str(exc),
             "elapsed_sec": round(time.monotonic() - start_time, 2),
         })
-        _finalize_run(run_id, "failed", steps_log, tokens_in_total, tokens_out_total, cost_total)
+        if run_id is not None:
+            try:
+                _finalize_run(run_id, "failed", steps_log, tokens_in_total, tokens_out_total, cost_total)
+            except Exception:
+                pass
         return {"run_id": run_id, "status": "failed", "error": str(exc)}
 
 
