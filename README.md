@@ -1,12 +1,11 @@
-# BSAD 6153 Project: <your project name>
+# BSAD 6153 Project: Fantasy Football Decision Board
 
 **Student:** Udara Fernando
 **My decision:** Which players to start in my weekly Fantasy Football lineup (specifically WR/RB/TE/FLEX / QB / Defense streaming spots) based on matchup metrics and projections
-**Website:** <your domain, from Week 4>
+**Website:** https://bsad6153-project-hqzn.onrender.com/
 
 This repository is one complete AI system, built over eight weeks: a real API, synced on a schedule into a
-PostgreSQL database, shown on a public website, with a chatbot and an agent that answer and act from your
-own data. You build it with an AI coding agent, and you read and verify everything it writes.
+PostgreSQL database, shown on a public website, with a chatbot and an agent that answer and act from your own data. You build it with an AI coding agent, and you read and verify everything it writes.
 
 ---
 
@@ -70,15 +69,12 @@ every command before you approve it, and keep auto-approve off.
 
 ## Deploying on Render (Week 4)
 
-1. Claim your free domain through the GitHub Student Developer Pack.
-2. In Render, choose **New > Blueprint**, pick this repository, and enter each secret when asked.
-   (`render.yaml` describes the service.) Or create a **Web Service** by hand with:
-- Build command: `pip install -r requirements.txt`
-- Start command: `streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true`
-- Environment variables: `PYTHON_VERSION=3.12.4`, `APP_DATABASE_URL`, and later your LLM key and `APP_PASSWORD`
-3. Under **Settings > Custom Domains**, add your domain, then add the DNS records Render shows you at your
-   registrar. Ask your agent to explain each record before you add it. HTTPS turns on automatically.
-4. Free services sleep when idle and take about a minute to wake. Say so on your site.
+The public website is deployed on Render's free web tier at **https://bsad6153-project-hqzn.onrender.com/** from the **`milestone-4`** branch using `render.yaml`:
+
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true`
+- **Environment variables:** `PYTHON_VERSION=3.12.4`, `FRESHNESS_HOURS=24`, and `APP_DATABASE_URL` (read-only `app_reader` connection string configured in Render environment settings; owner `DATABASE_URL` is never placed on Render).
+- **Sleep & wake-up behavior:** On Render's free tier, the service spins down when idle and can take about a minute to wake up on the first visit. (Custom domain setup is optional and not used.)
 
 ---
 
@@ -96,16 +92,11 @@ every command before you approve it, and keep auto-approve off.
 
 ## Project proposal (Week 1)
 
-<!-- About 300 words: data source and backup API, your decision and workflow (from your baseline log),
-     your first agent idea, and risks. See the Week 1 page. -->
+Student project for BSAD 6153 AI Implementations at Newman University focused on historical Sleeper fantasy football scoring and roster records to support weekly lineup start/sit and roster decisions. All lineup, waiver, and trade moves are executed manually in Sleeper rather than automatically by the app.
 
 ## How to run this project
 
-<!-- Keep this current: how to run the sync, the website, and the evaluations. -->
-
-## Credits
-
-<!-- Your data API's required attribution, plus any open-source code or samples you used. -->
-
-## Automated Data Sync Schedule
-The GitHub Actions workflow (`.github/workflows/sync.yml`) runs every 6 hours (`0 */6 * * *`) to balance keeping fantasy player and game data current on game days while staying well within API rate limits. A `workflow_dispatch` trigger is also included to allow manual test runs when needed.
+1. Activate your `.venv` environment and ensure your local `.env` file has `APP_DATABASE_URL` (read-only `app_reader` connection string) and `FRESHNESS_HOURS` configured.
+2. Run the Streamlit app locally:
+   ```powershell
+   streamlit run app/streamlit_app.py
