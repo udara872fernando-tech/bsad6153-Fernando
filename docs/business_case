@@ -26,31 +26,6 @@ Revisiting the three architectural options framed in the Implementation Brief (*
 | **Option C2: Bounded Tool-Using Agent** (`agent.py` + `agent_proposals` queue) | **Asynchronous Scouting & Audit (~10% of workload)** | Runs multi-step read-only database checks (bounded at `MAX_STEPS = 8`, `MAX_SECONDS = 45.0`, `MAX_COST_USD = $0.10`) to draft structured scouting proposals into `agent_proposals` (`pending`) for human accept/reject review. | Generated generic proposals when upstream syncs inserted `0` new records, echoed unverified estimates under red-team prompting, and failed in peer testing due to a trailing space in `AGENT_DATABASE_URL`. |
 **Verdict on Architecture Allocation:** Option B (normalized SQL views, active-team filtering, and `sync_runs` telemetry) is indispensable and provides the majority of the speed and reliability gains at **$0/month**. Adding Option C (chatbot + bounded agent) is justified strictly as a thin, read-only synthesis and proposal-drafting layer on top of that SQL foundation—never as a standalone data source or an autonomous decision-maker.
 *Evidence Sources: `docs/implementation_brief.md` (Section 2: "Should This Use AI?" & Section 7 Parts B/D/E), `docs/usage_log.md` (Weeks 4–8 decision logs), `docs/user_test.md` (Tasks 1–3), and `evals/check_reference.py`.*
-
-## 4. Measured Results
-
-### Milestone 5 vs. Milestone 6 Evaluation Comparison
-Between Milestone 5 (read-only chatbot Q&A) and Milestone 6 (bounded tool-using agent + governance hardening), evaluation coverage expanded from SQL reference verification to end-to-end role isolation, red-team boundary testing, and live peer usability testing:
-| Evaluation Dimension | Milestone 5 (Read-Only Chatbot) | Milestone 6 (Bounded Agent & Governance) | Key Finding & Trajectory |
-| :--- | :--- | :--- | :--- |
-| **SQL Reference & Grounding** | Verified **12** benchmark queries (`Q01`–`Q12`) in `evals/check_reference.py` against `evals/golden_questions.csv` and `evals/results/reference_snapshot.json` (100% deterministic SQL match). | Preserved `Q01`–`Q12` SQL snapshot grounding and added read-only tool inspection (`get_recent_sync_runs`, player/roster lookup tools) for agent runs. | Grounded SQL lookups remain 100% reproducible, though red-team nudging showed the LLM can still parrot unverified estimates in free text if not reviewed. |
-| **Autonomy & DB Role Enforcement** | Enforced read-only `APP_DATABASE_URL` (`app_reader`) with zero write access to core player or roster tables. | Added `agent_writer` role (`db/roles.sql`) restricted to `INSERT (run_id, content, evidence)` on `agent_proposals`; verified via rolled-back `SET LOCAL ROLE agent_writer` `UPDATE` test returning `ERROR: 42501: permission denied`. | Database-level least privilege guarantees the agent cannot self-approve proposals or alter league/roster state even under adversarial prompts. |
-| **Execution & Spend Bounds** | Single-turn chat Q&A constrained by `$20` prepaid API credit limit (auto-reload disabled) and SQL fallback banner. | Enforced hard runtime caps in `agent.py` (`MAX_STEPS = 8`, `MAX_SECONDS = 45.0`, `MAX_COST_USD = $0.10`), logging **$0.005796** total across 9 runs (**$0.000644** average per run). | Runtime and spend guardrails prevent runaway loops while keeping per-run inference costs well under a tenth of a cent. |
-| **Live Production Readiness** | Local and prototype SQL views verified cleanly. | Live Render peer test (`docs/user_test.md`) surfaced an expired `OPENROUTER_API_KEY` (`401 Unauthorized`) on chatbot calls and a trailing space in `AGENT_DATABASE_URL` (`database "postgres " does not exist`) on agent runs. | Automated evals passed locally, but live deployment requires strict environment-variable validation and safe error sanitization before wider rollout. |
-### Usage Log vs. Value Hypothesis (Baseline vs. Target)
-Comparing the five Milestone 1 baseline decisions against five real tool-assisted decisions in Weeks 4–8 (`docs/usage_log.md`) confirms that the system met both core outcomes of the Value Hypothesis:
-| Outcome Metric | Milestone 1 Baseline (5 Decisions) | Implementation Brief Target | Weeks 4–8 Actual (5 Decisions) | Result vs. Target |
-| :--- | :--- | :--- | :--- | :--- |
-| **Decision Time** | **15 min median** (range: 10–22 min) | **Under 5 min** per decision | **5 min median** (9 → 6 → 5 → 4 → **3 min** in Week 8) | **Met** (67% median reduction; reached 3 min once `sync_runs` & active-team filters were live) |
-| **Decision Confidence** | **3/5 median** (range: 2/5–4/5) | **4/5 or higher** | **4/5 median** (3 → 4 → 3 → 4 → **5/5** in Week 8) | **Met** (driven by `player_id` disambiguation, `team IS NOT NULL` filtering, and live sync timestamps) |
-### What First-Time Classmate Testing Revealed (`docs/user_test.md`)
-During a live screen-share test on December 10, 2026 with classmate **Tyler Douglas Tieman**, three structured tasks exposed a clear divide between the SQL dashboard's reliability and live Render configuration fragility:
-* **Data View Task (Passed — 3 min, 0 errors, no coaching):** The tester independently verified the latest sync timestamp and looked up active player records, noting that visible update timestamps immediately built trust in data currency.
-
-* **Chatbot & Agent Tasks (Blocked — 4 min & 3 min, coaching required after >2 min):** The chatbot failed with an OpenRouter `401 Unauthorized` error (preventing verification of its should-decline guardrail on roster mutations), and the agent failed with a PostgreSQL connection error (`database "postgres " does not exist`) caused by a trailing space in Render's `AGENT_DATABASE_URL`, exposing a raw Python traceback in the UI.
-* **User Trust Takeaway:** The tester confirmed he would use the hub to consolidate player data and scouting notes once the API key and connection string are fixed, and emphasized that he would **never allow the system to execute trades, waiver claims, or lineup changes without explicit human approval**.
-
-*Evidence Sources: `docs/usage_log.md` (baseline vs. Weeks 4–8 logs), `docs/implementation_brief.md` (Sections 3, 4 & 7 Parts A/B/D), `docs/user_test.md` (12/10/26 live session), and `evals/results/reference_snapshot.json`.*
 ## 4. Measured Results
 
 ### Milestone 5 vs. Milestone 6 Evaluation Comparison
@@ -76,12 +51,13 @@ Comparing the five Milestone 1 baseline decisions against five real tool-assiste
 ### What First-Time Classmate Testing Revealed (`docs/user_test.md`)
 
 During a live screen-share test on December 10, 2026 with classmate **Tyler Douglas Tieman**, three structured tasks exposed a clear divide between the SQL dashboard's reliability and live Render configuration fragility:
-* **Data View Task (Passed — 3 min, 0 errors, no coaching):** The tester independently verified the latest sync timestamp and looked up active player records, noting that visible update timestamps immediately built trust in data currency.
+- **Data View Task (Passed — 3 min, 0 errors, no coaching):** The tester independently verified the latest sync timestamp and looked up active player records, noting that visible update timestamps immediately built trust in data currency.
 
-* **Chatbot & Agent Tasks (Blocked — 4 min & 3 min, coaching required after >2 min):** The chatbot failed with an OpenRouter `401 Unauthorized` error (preventing verification of its should-decline guardrail on roster mutations), and the agent failed with a PostgreSQL connection error (`database "postgres " does not exist`) caused by a trailing space in Render's `AGENT_DATABASE_URL`, exposing a raw Python traceback in the UI.
-* **User Trust Takeaway:** The tester confirmed he would use the hub to consolidate player data and scouting notes once the API key and connection string are fixed, and emphasized that he would **never allow the system to execute trades, waiver claims, or lineup changes without explicit human approval**.
+- **Chatbot & Agent Tasks (Blocked — 4 min & 3 min, coaching required after >2 min):** The chatbot failed with an OpenRouter `401 Unauthorized` error (preventing verification of its should-decline guardrail on roster mutations), and the agent failed with a PostgreSQL connection error (`database "postgres " does not exist`) caused by a trailing space in Render's `AGENT_DATABASE_URL`, exposing a raw Python traceback in the UI.
+- **User Trust Takeaway:** The tester confirmed he would use the hub to consolidate player data and scouting notes once the API key and connection string are fixed, and emphasized that he would **never allow the system to execute trades, waiver claims, or lineup changes without explicit human approval**.
 
 *Evidence Sources: `docs/usage_log.md` (baseline vs. Weeks 4–8 logs), `docs/implementation_brief.md` (Sections 3, 4 & 7 Parts A/B/D), `docs/user_test.md` (12/10/26 live session), and `evals/results/reference_snapshot.json`.*
+
 ## 5. Measured Cost
 
 ### Unit, Monthly, and 100-User Scaled Costs
