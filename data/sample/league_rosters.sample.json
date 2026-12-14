@@ -1,0 +1,172 @@
+[
+  {
+    "co_owners": null,
+    "keepers": [],
+    "league_id": "1432875121961340928",
+    "metadata": null,
+    "owner_id": "1062833023307132928",
+    "player_map": null,
+    "players": [],
+    "reserve": [],
+    "roster_id": 1,
+    "settings": {
+      "fpts": 0,
+      "fpts_decimal": 0,
+      "losses": 0,
+      "ties": 0,
+      "total_moves": 0,
+      "waiver_budget_used": 0,
+      "waiver_position": 8,
+      "wins": 0
+    },
+    "starters": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    "taxi": []
+  },
+  {
+    "co_owners": null,
+    "keepers": [],
+    "league_id": "1432875121961340928",
+    "metadata": null,
+    "owner_id": null,
+    "player_map": null,
+    "players": [],
+    "reserve": [],
+    "roster_id": 2,
+    "settings": {
+      "fpts": 0,
+      "fpts_decimal": 0,
+      "losses": 0,
+      "ties": 0,
+      "total_moves": 0,
+      "waiver_budget_used": 0,
+      "waiver_position": 7,
+      "wins": 0
+    },
+    "starters": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    "taxi": []
+  },
+  {
+    "co_owners": null,
+    "keepers": [],
+    "league_id": "1432875121961340928",
+    "metadata": null,
+    "owner_id": null,
+    "player_map": null,
+    "players": [],
+    "reserve": [],
+    "roster_id": 3,
+    "settings": {
+      "fpts": 0,
+      "fpts_decimal": 0,
+      "losses": 0,
+      "ties": 0,
+      "total_moves": 0,
+      "waiver_budget_used": 0,
+      "waiver_position": 6,
+      "wins": 0
+    },
+    "starters": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    "taxi": []
+  },
+  {
+    "co_owners": null,
+    "keepers": [],
+    "league_id": "1432875121961340928",
+    "metadata": null,
+    "owner_id": null,
+    "player_map": null,
+    "players": [],
+    "reserve": [],
+    "roster_id": 4,
+    "settings": {
+      "fpts": 0,
+      "fpts_decimal": 0,
+      "losses": 0,
+      "ties": 0,
+      "total_moves": 0,
+      "waiver_budget_used": 0,
+      "waiver_position": 5,
+      "wins": 0
+    },
+    "starters": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    "taxi": []
+  },
+  {
+    "co_owners": null,
+    "keepers": [],
+    "league_id": "1432875121961340928",
+    "metadata": null,
+    "owner_id": null,
+    "player_map": null,
+    "players": [],
+    "reserve": [],
+    "roster_id": 5,
+    "settings": {
+      "fpts": 0,
+      "fpts_decimal": 0,
+      "losses": 0,
+      "ties": 0,
+      "total_moves": 0,
+      "waiver_budget_used": 0,
+      "waiver_position": 4,
+      "wins": 0
+    },
+    "starters": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+    ],
+    "taxi": []
+  }
+]
