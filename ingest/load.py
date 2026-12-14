@@ -11,6 +11,23 @@ ALLOWED_POSITIONS = {
     "OL", "OT", "OG", "C", "DEF", "DL", "LB", "DB", "IDP", "UNK",
 }
 
+
+def normalize_position(pos):
+    if not pos:
+        return "UNK"
+    cleaned = str(pos).strip().upper()
+    if cleaned in ALLOWED_POSITIONS:
+        return cleaned
+    if cleaned in {"CB", "S", "FS", "SS"}:
+        return "DB"
+    if cleaned in {"DE", "DT", "NT"}:
+        return "DL"
+    if cleaned in {"MLB", "ILB", "OLB"}:
+        return "LB"
+    if cleaned in {"G", "T"}:
+        return "OL"
+    return "UNK"
+
 TABLES = ["players", "rosters", "roster_players", "player_stats", "sync_runs"]
 
 
