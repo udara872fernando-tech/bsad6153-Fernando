@@ -75,6 +75,50 @@ def get_db_connection():
     return psycopg2.connect(db_url)
 
 
+def _start_sync_run(cur, trigger="manual"):
+    try:
+        cur.execute(
+            """
+            INSERT INTO sync_runs (started_at, status, records_fetched, records_inserted, records_updated, trigger)
+            VALUES (%s, 'partial', 0, 0, 0, %s)
+            RETURNING run_id;
+            """,
+            (datetime.now(timezone.utc), trigger),
+        )
+        row = cur.fetchone()
+        return row[0] if row else None
+    except psycopg2.Error:
+        cur.connection.rollback()
+        return None
+
+
+def _finish_sync_run(cur, run_id, status, fetched, inserted, updated, error_message=None):
+    if run_id is None:
+        return
+    try:
+        cur.execute(
+            """
+            UPDATE sync_runs
+            SET finished_at = %s,
+                status = %s,
+                records_fetched = %s,
+                records_inserted = %s,
+                records_updated = %s,
+                error_message = %s
+            WHERE run_id = %s;
+            """,
+            (
+                datetime.now(timezone.utc),
+                status,
+                fetched,
+                inserted,
+                updated,
+                error_message,
+                run_id,
+            ),
+        )
+    except psycopg2.Error:
+        cur.connection.rollback()
 def _get_trigger():
     return "schedule" if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else "manual"
 
@@ -122,6 +166,10 @@ def main():
     conn = None
     cur = None
     run_id = None
+    trigger = os.environ.get("SYNC_TRIGGER", "manual").strip().lower()
+    if trigger not in ("schedule", "manual"):
+        trigger = "manual"
+
     records_fetched = 0
     records_inserted = 0
     records_updated = 0
@@ -129,6 +177,8 @@ def main():
     try:
         conn = get_db_connection()
         cur = conn.cursor()
+        run_id = _start_sync_run(cur, trigger=trigger)
+        conn.commit()
 
         before_counts = get_row_counts(cur)
         print_counts("BEFORE LOAD", before_counts)
@@ -528,6 +578,18 @@ def main():
         else:
             print(f"Skipping player stats: {stats_path} not found.")
 
+        _finish_sync_run(
+            cur,
+            run_id,
+            "success",
+            records_fetched,
+            records_inserted,
+            records_updated,
+            None,
+        )
+        conn.commit()
+        print(
+            f"Data loading completed successfully! "
         cur.execute(
             """
             UPDATE sync_runs
@@ -549,6 +611,19 @@ def main():
         )
 
     except Exception as e:
+        if conn is not None:
+            conn.rollback()
+            if cur is not None and run_id is not None:
+                _finish_sync_run(
+                    cur,
+                    run_id,
+                    "failed",
+                    records_fetched,
+                    records_inserted,
+                    records_updated,
+                    str(e)[:1000],
+                )
+                conn.commit()
         _record_failure_in_sync_runs(run_id, str(e), active_conn=conn)
         print(f"Error loading data: {e}", file=sys.stderr)
         raise
