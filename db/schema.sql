@@ -63,6 +63,18 @@ CREATE TABLE IF NOT EXISTS sync_runs (
     trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual'))
 );
 
+-- 3. Allow OL and additional NFL roster positions in players.position
+ALTER TABLE players DROP CONSTRAINT IF EXISTS chk_players_position;
+
+ALTER TABLE players ADD CONSTRAINT chk_players_position
+CHECK (
+    position IN (
+        'QB', 'RB', 'FB', 'WR', 'TE',
+        'K', 'P', 'LS',
+        'OL', 'OT', 'OG', 'C',
+        'DEF', 'DL', 'LB', 'DB', 'IDP', 'UNK'
+    )
+);
 CREATE INDEX IF NOT EXISTS idx_players_team ON players(team);
 CREATE INDEX IF NOT EXISTS idx_roster_players_player ON roster_players(player_id);
 CREATE INDEX IF NOT EXISTS idx_player_stats_season_week ON player_stats(season, week);
