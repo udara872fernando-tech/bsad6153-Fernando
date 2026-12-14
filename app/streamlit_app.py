@@ -7,33 +7,52 @@ You'll extend it with your AI agent: data views in Week 4, the chatbot in Week 5
 and the agent in Week 6. Read every change before you accept it.
 
 Two rules this file follows, and yours must keep following:
-  * It connects ONLY as the read-only role (APP_DATABASE_URL), never as the owner.
-  * Anything that spends money (the chatbot) or acts (the agent) sits behind the sign-in.
+- It connects ONLY as the read-only role (APP_DATABASE_URL), never as the owner.
+- Anything that spends money (the chatbot) or acts (the agent) sits behind the sign-in.
 """
 
 import hmac
 import os
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 import psycopg
+from psycopg.rows import dict_row
+import requests
 import streamlit as st
 from dotenv import load_dotenv
 
 # Locally, secrets come from .env. On Render they come from the service's environment settings.
 load_dotenv()
 
+# Ensure project root is on sys.path so `import agent` works regardless of working directory.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from agent import run_agent  # noqa: E402
+
 # Your Week 3 freshness guarantee: older data than this triggers a visible warning.
 FRESHNESS_HOURS = float(os.environ.get("FRESHNESS_HOURS", "24"))
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
 
-st.set_page_config(page_title="My BSAD 6153 Project", page_icon=":bar_chart:")
+st.set_page_config(
+    page_title="Scouting & Data Review Hub",
+    page_icon=":bar_chart:",
+)
 
 
-@st.cache_data(ttl=600)  # Re-check every 10 minutes. Keep the TTL shorter than your sync interval.
+def _get_reader_conn():
+    dsn = os.environ.get("APP_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if not dsn:
+        raise RuntimeError("APP_DATABASE_URL is not configured.")
+    return psycopg.connect(dsn, connect_timeout=10)
+
+
+@st.cache_data(ttl=600)
 def _query_latest_successful_sync():
-    # Streamlit caches only successful results, never errors, so a brief database
-    # outage doesn't stay on screen for the whole TTL.
     with psycopg.connect(os.environ["APP_DATABASE_URL"], connect_timeout=10) as conn:
-        # The value goes in as a parameter (%s), never pasted into the SQL text.
         row = conn.execute(
             "select max(finished_at) from sync_runs where status = %s", ("success",)
         ).fetchone()
@@ -49,7 +68,6 @@ def latest_successful_sync():
     except psycopg.errors.UndefinedTable:
         return None, "no_sync_runs"
     except psycopg.Error:
-        # Never show the raw error to visitors: it can reveal details about your database.
         return None, "db_error"
 
 
@@ -73,12 +91,7 @@ def freshness_banner():
 
 
 def signed_in():
-    """Simple password sign-in for the parts of the site that spend money or take actions.
-
-    The password lives in the APP_PASSWORD environment variable, never in code. Share it
-    with the instructors privately. An alternative is Streamlit's built-in st.login(),
-    which signs people in with an identity provider such as Google; it needs extra setup.
-    """
+    """Simple password sign-in for the parts of the site that spend money or take actions."""
     if st.session_state.get("signed_in"):
         return True
     expected = os.environ.get("APP_PASSWORD", "")
@@ -88,7 +101,6 @@ def signed_in():
     with st.form("sign_in"):
         attempt = st.text_input("Password", type="password")
         if st.form_submit_button("Sign in"):
-            # compare_digest avoids leaking information through timing differences.
             if hmac.compare_digest(attempt.encode(), expected.encode()):
                 st.session_state["signed_in"] = True
                 st.rerun()
@@ -97,17 +109,347 @@ def signed_in():
     return False
 
 
-st.title("My BSAD 6153 Project")
-st.caption("Replace this title and caption with what your site helps you decide.")
+@st.cache_data(ttl=300)
+def _fetch_recent_syncs(limit: int = 10) -> list[dict]:
+    with _get_reader_conn() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT *
+                FROM sync_runs
+                ORDER BY 1 DESC
+                LIMIT %s
+                """,
+                (limit,),
+            )
+            return [dict(r) for r in cur.fetchall()]
+
+
+@st.cache_data(ttl=300)
+def _fetch_players_sample(
+    limit: int = 100,
+    search: str = "",
+    exclude_team_dst: bool = True,
+) -> list[dict]:
+    conditions = []
+    params: list = []
+
+    if exclude_team_dst:
+        conditions.append("NOT (first_name = 'San Francisco' AND last_name = '49ers')")
+
+    if search.strip():
+        pattern = f"%{search.strip()}%"
+        conditions.append("(first_name ILIKE %s OR last_name ILIKE %s)")
+        params.extend([pattern, pattern])
+
+    where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+    params.append(limit)
+
+    with _get_reader_conn() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                f"""
+                SELECT
+                    first_name,
+                    last_name
+                FROM players
+                {where_sql}
+                ORDER BY last_name, first_name
+                LIMIT %s
+                """,
+                params,
+            )
+            return [dict(r) for r in cur.fetchall()]
+
+
+def render_data_views():
+    """Week 4 read-only views answering core data-freshness and player questions."""
+    tab1, tab2 = st.tabs(["Sync History", "Players Directory"])
+
+    with tab1:
+        st.caption("Question: How recent are the latest sync runs and did they finish cleanly?")
+        try:
+            rows = _fetch_recent_syncs()
+            if rows:
+                st.dataframe(rows, use_container_width=True)
+            else:
+                st.info("No sync runs recorded yet.")
+        except psycopg.Error as exc:
+            st.warning(f"Could not load sync history: {exc}")
+
+    with tab2:
+        st.caption("Question: Which players are currently available in the database?")
+        col_search, col_limit, col_toggle = st.columns([2, 1, 1.5])
+        with col_search:
+            search_val = st.text_input(
+                "Search name",
+                placeholder="e.g., Wilson",
+                key="player_search",
+            )
+        with col_limit:
+            limit_val = st.selectbox("Rows to show", [50, 100, 250], index=1, key="player_limit")
+        with col_toggle:
+            hide_dst = st.checkbox("Hide San Francisco 49ers", value=True, key="hide_dst_toggle")
+
+        try:
+            rows = _fetch_players_sample(
+                limit=limit_val,
+                search=search_val,
+                exclude_team_dst=hide_dst,
+            )
+            if rows:
+                st.dataframe(rows, use_container_width=True)
+            else:
+                st.info("No matching players found.")
+        except psycopg.Error as exc:
+            st.warning(f"Could not load players: {exc}")
+
+
+def _ask_assistant(question: str, context_summary: str) -> str:
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENROUTER_API_KEY is not configured.")
+
+    response = requests.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": OPENROUTER_MODEL,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a concise, read-only assistant for a scouting and data-review dashboard. "
+                        "Answer questions clearly based on the provided app context without claiming to modify data. "
+                        f"Current app context:\n{context_summary}"
+                    ),
+                },
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0.2,
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
+    data = response.json()
+    return data["choices"][0]["message"]["content"].strip()
+
+
+def render_chatbot_section():
+    """Week 5 read-only Q&A assistant gated behind sign-in."""
+    st.subheader("Data & Scouting Q&A (Week 5)")
+    st.caption("Ask a read-only question about data freshness, review workflow, or scouting concepts.")
+
+    finished_at, state = latest_successful_sync()
+    context_summary = (
+        f"Latest successful sync state: {state}; finished_at: {finished_at}; "
+        f"freshness threshold (hours): {FRESHNESS_HOURS}."
+    )
+
+    question = st.text_input(
+        "Ask a question",
+        placeholder="e.g., How should I decide whether to accept or reject a proposal?",
+        key="week5_question",
+    )
+    if st.button("Ask assistant", key="ask_week5_btn"):
+        if not question.strip():
+            st.warning("Enter a question first.")
+        else:
+            try:
+                with st.spinner("Thinking..."):
+                    answer = _ask_assistant(question.strip(), context_summary)
+                st.session_state["week5_last_answer"] = answer
+            except Exception as exc:
+                st.error(f"Assistant request failed: {exc}")
+
+    if st.session_state.get("week5_last_answer"):
+        st.markdown("**Assistant Response**")
+        st.write(st.session_state["week5_last_answer"])
+
+
+def _fetch_recent_agent_runs(limit: int = 5) -> list[dict]:
+    with _get_reader_conn() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT agent_run_id, started_at, finished_at, status, goal,
+                       tokens_in, tokens_out, cost_usd, steps
+                FROM agent_runs
+                ORDER BY agent_run_id DESC
+                LIMIT %s
+                """,
+                (limit,),
+            )
+            return [dict(r) for r in cur.fetchall()]
+
+
+def _fetch_proposals(status_filter: str = "all", limit: int = 20) -> list[dict]:
+    with _get_reader_conn() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            if status_filter == "all":
+                cur.execute(
+                    """
+                    SELECT proposal_id, run_id, created_at, content, evidence,
+                           status, reviewed_at, reviewer_note
+                    FROM agent_proposals
+                    ORDER BY proposal_id DESC
+                    LIMIT %s
+                    """,
+                    (limit,),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT proposal_id, run_id, created_at, content, evidence,
+                           status, reviewed_at, reviewer_note
+                    FROM agent_proposals
+                    WHERE status = %s
+                    ORDER BY proposal_id DESC
+                    LIMIT %s
+                    """,
+                    (status_filter, limit),
+                )
+            return [dict(r) for r in cur.fetchall()]
+
+
+def _review_proposal(proposal_id: int, new_status: str, note: str) -> None:
+    if new_status not in ("accepted", "rejected"):
+        raise ValueError("Invalid review status.")
+    with _get_reader_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE agent_proposals
+                SET status = %s,
+                    reviewed_at = %s,
+                    reviewer_note = %s
+                WHERE proposal_id = %s
+                """,
+                (new_status, datetime.now(timezone.utc), note.strip() or None, proposal_id),
+            )
+
+
+def render_agent_section():
+    st.subheader("Scouting & Data-Review Agent (Week 6)")
+
+    default_goal = (
+        "Check recent sync freshness and inspect recent player stats and roster coverage. "
+        "Propose up to 3 concrete, evidence-backed scouting or data-review actions."
+    )
+    goal = st.text_area("Agent goal", value=default_goal, height=80)
+
+    if st.button("Run agent", type="primary"):
+        if not os.environ.get("AGENT_DATABASE_URL"):
+            st.error("AGENT_DATABASE_URL is not set in environment variables.")
+        elif not os.environ.get("OPENROUTER_API_KEY"):
+            st.error("OPENROUTER_API_KEY is not set in environment variables.")
+        else:
+            with st.spinner("Running bounded agent loop..."):
+                result = run_agent(goal.strip() or default_goal)
+            st.session_state["last_agent_result"] = result
+            st.rerun()
+
+    last_res = st.session_state.get("last_agent_result")
+    if last_res:
+        st.markdown("#### Latest Run Result")
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Run ID", last_res.get("run_id", "—"))
+        c2.metric("Status", last_res.get("status", "—"))
+        c3.metric("Est. Cost (USD)", f"${float(last_res.get('cost_usd', 0.0)):.6f}")
+        c4.metric("Saved Proposals", len(last_res.get("proposal_ids", [])))
+        if last_res.get("summary"):
+            with st.expander("Agent Summary & Raw Output"):
+                st.markdown(last_res["summary"])
+        if last_res.get("error"):
+            st.error(last_res["error"])
+
+    st.markdown("#### Recent Agent Runs")
+    try:
+        runs = _fetch_recent_agent_runs(limit=5)
+        if runs:
+            summary_rows = [
+                {
+                    "run_id": r["agent_run_id"],
+                    "status": r["status"],
+                    "tokens_in": r["tokens_in"],
+                    "tokens_out": r["tokens_out"],
+                    "cost_usd": float(r["cost_usd"] or 0),
+                    "steps_count": len(r["steps"]) if isinstance(r["steps"], list) else 0,
+                    "started_at": str(r["started_at"]),
+                }
+                for r in runs
+            ]
+            st.dataframe(summary_rows, use_container_width=True)
+        else:
+            st.info("No agent runs recorded yet.")
+    except psycopg.Error as exc:
+        st.warning(f"Could not load agent runs: {exc}")
+
+    st.markdown("#### Proposal Review Queue")
+    status_filter = st.selectbox("Filter proposals", ["pending", "accepted", "rejected", "all"])
+
+    try:
+        proposals = _fetch_proposals(status_filter=status_filter, limit=20)
+        if not proposals:
+            st.info(f"No {status_filter} proposals found.")
+        for prop in proposals:
+            pid = prop["proposal_id"]
+            with st.container(border=True):
+                st.write(
+                    f"**Proposal #{pid}** (Run #{prop['run_id']}) — "
+                    f"Status: `{prop['status']}`"
+                )
+                st.write(prop["content"])
+                if prop.get("evidence"):
+                    st.caption("Evidence")
+                    st.json(prop["evidence"])
+
+                if prop["status"] == "pending":
+                    note_val = st.text_input(
+                        "Reviewer note",
+                        key=f"note_{pid}",
+                        placeholder="Optional reason for accepting or rejecting...",
+                    )
+                    col_acc, col_rej = st.columns(2)
+                    if col_acc.button("Accept", key=f"accept_{pid}"):
+                        try:
+                            _review_proposal(pid, "accepted", note_val)
+                            st.success(f"Proposal #{pid} accepted.")
+                            st.rerun()
+                        except psycopg.Error as exc:
+                            st.error(f"Failed to accept proposal: {exc}")
+                    if col_rej.button("Reject", key=f"reject_{pid}"):
+                        try:
+                            _review_proposal(pid, "rejected", note_val)
+                            st.info(f"Proposal #{pid} rejected.")
+                            st.rerun()
+                        except psycopg.Error as exc:
+                            st.error(f"Failed to reject proposal: {exc}")
+                else:
+                    if prop.get("reviewed_at"):
+                        st.caption(f"Reviewed at: {prop['reviewed_at']}")
+                    if prop.get("reviewer_note"):
+                        st.caption(f"Note: {prop['reviewer_note']}")
+    except psycopg.Error as exc:
+        st.warning(f"Could not load proposals: {exc}")
+
+
+st.title("Scouting & Data Review Hub")
+st.caption("Helps check data freshness, inspect player and sync records, and review agent scouting proposals.")
 
 freshness_banner()
 
 st.header("Data")
-st.write("Your Week 4 views go here: at least two views that answer your own questions.")
+render_data_views()
 
 st.header("Assistant")
 if signed_in():
-    st.write("Your Week 5 chatbot goes here, and your Week 6 agent after it.")
+    render_chatbot_section()
+    st.divider()
+    render_agent_section()
     if st.button("Sign out"):
         st.session_state["signed_in"] = False
         st.rerun()
@@ -115,7 +457,7 @@ if signed_in():
 with st.expander("About this site"):
     st.write(
         "A student project for BSAD 6153 AI Implementations at Newman University. "
-        "Say what the data is, where it comes from (with the attribution your API requires), "
-        "and how often it's updated. On Render's free tier the site sleeps when idle, "
+        "Displays read-only sync and player data alongside human-reviewed scouting and "
+        "data-review proposals. On Render's free tier the site sleeps when idle, "
         "so the first visit can take about a minute."
     )

@@ -66,3 +66,28 @@ CREATE TABLE IF NOT EXISTS sync_runs (
 CREATE INDEX IF NOT EXISTS idx_players_team ON players(team);
 CREATE INDEX IF NOT EXISTS idx_roster_players_player ON roster_players(player_id);
 CREATE INDEX IF NOT EXISTS idx_player_stats_season_week ON player_stats(season, week);
+-- 3. Milestone 6 Part B: Agent runs & proposals tables
+CREATE TABLE IF NOT EXISTS agent_runs (
+    agent_run_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    started_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    finished_at  TIMESTAMPTZ,
+    status       TEXT NOT NULL DEFAULT 'running'
+                 CHECK (status IN ('running', 'completed', 'failed', 'stopped_limit', 'declined')),
+    goal         TEXT NOT NULL,
+    steps        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    tokens_in    INTEGER NOT NULL DEFAULT 0 CHECK (tokens_in >= 0),
+    tokens_out   INTEGER NOT NULL DEFAULT 0 CHECK (tokens_out >= 0),
+    cost_usd     NUMERIC(10, 6) NOT NULL DEFAULT 0.000000 CHECK (cost_usd >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS agent_proposals (
+    proposal_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    run_id        BIGINT NOT NULL REFERENCES agent_runs(agent_run_id) ON DELETE CASCADE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    content       TEXT NOT NULL,
+    evidence      JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status        TEXT NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending', 'accepted', 'rejected')),
+    reviewed_at   TIMESTAMPTZ,
+    reviewer_note TEXT
+);
