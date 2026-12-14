@@ -103,3 +103,4 @@ CREATE TABLE IF NOT EXISTS agent_proposals (
     reviewed_at   TIMESTAMPTZ,
     reviewer_note TEXT
 );
+);

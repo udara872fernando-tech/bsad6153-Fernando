@@ -54,6 +54,20 @@ st.set_page_config(
 )
 
 
+def _get_reader_conn():
+    dsn = os.environ.get("APP_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if not dsn:
+        raise RuntimeError("APP_DATABASE_URL is not configured.")
+    return psycopg.connect(dsn, connect_timeout=10)
+
+
+
+st.set_page_config(
+    page_title="Scouting & Data Review Hub",
+    page_icon=":bar_chart:",
+)
+
+
 st.set_page_config(
     page_title="Sleeper NFL Analytics & Grounded Assistant",
     page_icon=":bar_chart:",
