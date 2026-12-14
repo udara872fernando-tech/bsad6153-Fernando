@@ -33,9 +33,9 @@ FROM players
 GROUP BY player_id
 HAVING COUNT(*) > 1;
 
-SELECT player_id, roster_id, week, season, COUNT(*) AS cnt
+SELECT player_id, week, season, COUNT(*) AS cnt
 FROM player_stats
-GROUP BY player_id, roster_id, week, season
+GROUP BY player_id, week, season
 HAVING COUNT(*) > 1;
 
 -- 3b. "Same thing, different ID" check (e.g., same full name & position with multiple player_ids)
@@ -56,23 +56,42 @@ WHERE wins < 0 OR losses < 0;
 
 SELECT COUNT(*) AS invalid_week_or_negative_points
 FROM player_stats
-WHERE week < 0 OR week > 22 OR points < 0;
+WHERE week < 1 OR week > 18 OR points < -10.0;
 
--- 5. Orphan checks (child records missing parent)
+-- 5. Orphan / foreign-key integrity checks (child records missing parent)
 SELECT COUNT(*) AS orphan_stats_missing_player
 FROM player_stats ps
 LEFT JOIN players p ON ps.player_id = p.player_id
 WHERE p.player_id IS NULL;
 
-SELECT COUNT(*) AS orphan_stats_missing_roster
-FROM player_stats ps
-LEFT JOIN rosters r ON ps.roster_id = r.roster_id
-WHERE r.roster_id IS NULL;
+SELECT COUNT(*) AS rosters_missing_league_or_owner
+FROM rosters
+WHERE league_id IS NULL OR BTRIM(league_id) = ''
+   OR owner_id IS NULL OR BTRIM(owner_id) = '';
 
--- 7. Fairness check: distribution across positions or teams (shows representation skew)
+-- 7. Fairness check: distribution across positions (shows representation skew)
 SELECT COALESCE(position, 'UNKNOWN') AS position_group,
        COUNT(*) AS player_count,
        ROUND(100.0 * COUNT(*) / NULLIF((SELECT COUNT(*) FROM players), 0), 2) AS pct_of_players
 FROM players
 GROUP BY COALESCE(position, 'UNKNOWN')
 ORDER BY player_count DESC;
+
+-- 7b. Fairness summary metrics (missing team rate & max/min position group ratio)
+WITH pos_counts AS (
+    SELECT COALESCE(position, 'UNKNOWN') AS position_group,
+           COUNT(*) AS cnt
+    FROM players
+    GROUP BY COALESCE(position, 'UNKNOWN')
+),
+null_team AS (
+    SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE team IS NULL) / NULLIF(COUNT(*), 0), 2) AS missing_team_pct
+    FROM players
+)
+SELECT n.missing_team_pct,
+       MAX(p.cnt) AS max_position_count,
+       MIN(p.cnt) FILTER (WHERE p.cnt > 0) AS min_position_count,
+       ROUND(MAX(p.cnt)::numeric / NULLIF(MIN(p.cnt) FILTER (WHERE p.cnt > 0), 0), 2) AS max_to_min_position_ratio
+FROM pos_counts p
+CROSS JOIN null_team n
+GROUP BY n.missing_team_pct;

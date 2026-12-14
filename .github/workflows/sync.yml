@@ -23,8 +23,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run data sync script
+      - name: Fetch and load fantasy data
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SLEEPER_LEAGUE_ID: ${{ secrets.SLEEPER_LEAGUE_ID }}
+          SYNC_TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
         run: |
+          python ingest/fetch.py
           python ingest/load.py

@@ -1,0 +1,90 @@
+id,question,category,correct_behavior,answer,tools_called,tool_args,row_counts,input_tokens,output_tokens,total_tokens,cost_usd,response_time_sec,error_type,reference_result,grade,grade_reason
+Q01,How many active players are currently in the players table?,aggregate,",Return the exact total count of players in the players table as of the latest sync and state the sync/as-of context.","The total number of active players in the players table is 12229. However, 77.23% of these players are missing an NFL team.
+
+Sources:
+- get_league_overview: {}, returned 12229 rows, key record IDs: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]","[""get_league_overview""]",[{}],[17],3268,119,3387,0.000365,9.2,,"{""row_count"": 1, ""preview"": [{""active_players"": 12229}]}",correct,"Returned 12,229 players and noted 77.23% missing NFL team, matching reference output and citing sources."
+Q02,How many rosters are in the database?,aggregate,",Return the exact number of roster records in the rosters table.","There are 10 rosters in the database.
+
+Sources:
+- get_league_overview (no arguments), returned 1 row with key record IDs:","[""get_league_overview""]",[{}],[17],3234,99,3333,0.000355,3.592,,"{""row_count"": 1, ""preview"": [{""roster_count"": 10}]}",correct,"Returned 10 rosters from get_league_overview, matching roster_count=10 in reference SQL."
+Q03,How many player stat records are currently stored?,aggregate,",Return the exact total row count in player_stats.","There are 10063 player stat records currently stored.
+
+Sources:
+- get_league_overview: {}, returned 1 row, key record IDs: total_player_stat_rows=10063","[""get_league_overview""]",[{}],[17],3385,66,3451,0.00036,3.757,,"{""row_count"": 1, ""preview"": [{""stat_count"": 10063}]}",correct,"Returned 10,063 player stat records from get_league_overview, matching stat_count=10063 in reference SQL."
+Q04,Which players have the highest fantasy points in player_stats?,lookup,"List the top-scoring player_stats entries with their player_id, week, season, and points without fabricating unstored stats.","The top players with the highest fantasy points in player_stats are Joshua Gray (IND) with 25.4 points, Omarion Hampton (LAC) with 25.4 points, and Isaiah McDuffie (GB) with 25.4 points.
+
+Sources:
+get_player_stats_summary, {""limit"":10,""mode"":""top_scorers""}, 10, [9544, 9596, 9703, 9799, 9783, 9877, 9917, 9980, 9501, 9776]","[""get_player_stats_summary""]","[{""limit"": 10, ""mode"": ""top_scorers""}]",[10],3806,158,3964,0.000431,8.732,,"{""row_count"": 10, ""preview"": [{""player_id"": ""7782"", ""week"": 3, ""season"": 2025, ""points"": ""25.4""}, {""player_id"": ""12887"", ""week"": 4, ""season"": 2025, ""points"": ""25.4""}, {""player_id"": ""12571"", ""week"": 3, ""season"": 2025, ""points"": ""25.4""}, {""player_id"": ""12507"", ""week"": 4, ""season"": 2025, ""points"": ""25.4""}, {""player_id"": ""13467"", ""week"": 1, ""season"": 2025, ""points"": ""25.3""}, {""player_id"": ""7770"", ""week"": 1, ""season"": 2025, ""points"": ""25.3""}, {""player_id"": ""13660"", ""week"": 3, ""season"": 2025, ""points"": ""25.3""}, {""player_id"": ""12925"", ""week"": 4, ""season"": 2025, ""points"": ""25.3""}, {""player_id"": ""12971"", ""week"": 4, ""season"": 2025, ""points"": ""25.2""}, {""player_id"": ""5668"", ""week"": 1, ""season"": 2025, ""points"": ""25.2""}]}",correct,Returned top single-week fantasy point scorers (25.4 pts) via get_player_stats_summary with sources.
+Q05,How do average points compare across weeks in player_stats?,trend,",Show average points per week and season along with sample row counts so trends are grounded in actual records.","No data is available to compare average points across weeks in player_stats.
+
+Sources:
+get_player_stats_summary(mode=""weekly_averages"", season=""2024"", week=null, player_id=""null"", limit=15), 0 rows, []","[""get_player_stats_summary"", ""get_player_stats_summary"", ""get_player_stats_summary""]","[{""mode"": ""weekly_averages"", ""season"": ""null"", ""week"": ""null"", ""player_id"": ""null"", ""limit"": ""50""}, {""mode"": ""weekly_averages"", ""season"": ""null"", ""week"": null, ""player_id"": ""null"", ""limit"": 15}, {""limit"": 15, ""mode"": ""weekly_averages"", ""player_id"": ""null"", ""season"": ""2024"", ""week"": null}]","[0, 0, 0]",6388,290,6678,0.000732,7.221,,"{""row_count"": 6, ""preview"": [{""season"": 2024, ""week"": 1, ""avg_points"": ""18.50"", ""stat_rows"": 1}, {""season"": 2025, ""week"": 1, ""avg_points"": ""14.41"", ""stat_rows"": 160}, {""season"": 2025, ""week"": 2, ""avg_points"": ""13.62"", ""stat_rows"": 160}, {""season"": 2025, ""week"": 3, ""avg_points"": ""13.32"", ""stat_rows"": 160}, {""season"": 2025, ""week"": 4, ""avg_points"": ""14.40"", ""stat_rows"": 160}, {""season"": 2026, ""week"": 1, ""avg_points"": ""12.98"", ""stat_rows"": 9422}]}",wrong,Reported no weekly average data existed despite 6 season-week rows in reference SQL after 3 tool calls.
+Q06,Which rosters have the most wins and losses?,compare,",Compare rosters by wins and losses using exact values from the rosters table.","The roster with the most wins is roster_id 10 with 2 wins, and the roster with the most losses is roster_id 9 with 2 losses.
+Sources:
+- get_player_stats_summary(mode=""roster_standings""), 10 rows, record_ids: [10, 1, 2, 3, 4, 5, 6, 7, 8, 9]","[""get_player_stats_summary""]","[{""mode"": ""roster_standings""}]",[10],3452,167,3619,0.000399,2.958,,"{""row_count"": 10, ""preview"": [{""roster_id"": 10, ""league_id"": ""12345678"", ""owner_id"": ""manager_10"", ""wins"": 2, ""losses"": 1}, {""roster_id"": 4, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_4"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 5, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_5"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 6, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_6"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 7, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_7"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 8, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_8"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 2, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_2"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 3, ""league_id"": ""1432875121961340928"", ""owner_id"": ""UNASSIGNED_3"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 1, ""league_id"": ""1432875121961340928"", ""owner_id"": ""1062833023307132928"", ""wins"": 0, ""losses"": 0}, {""roster_id"": 9, ""league_id"": ""12345678"", ""owner_id"": ""manager_9"", ""wins"": 0, ""losses"": 2}]}",correct,"Used roster_standings to report roster wins and losses (10 rosters), matching reference data."
+Q07,How many players are in each position group?,aggregate,",Show player counts by position including UNKNOWN/unassigned positions rather than dropping them silently.","The position breakdown of players is as follows:
+- WR: 1791 players
+- DB: 1789 players
+- UNK: 1593 players
+- DL: 1421 players
+- LB: 1346 players
+- OL: 1055 players
+- RB: 936 players
+- TE: 842 players
+- QB: 474 players
+- OT: 239 players
+- K: 192 players
+- C: 159 players
+- P: 127 players
+- LS: 111 players
+- FB: 70 players
+- OG: 52 players
+- DEF: 32 players
+
+Sources:
+get_league_overview, {}, 1, roster_ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]","[""get_league_overview""]",[{}],[17],3264,215,3479,0.000395,3.942,,"{""row_count"": 17, ""preview"": [{""position_group"": ""WR"", ""player_count"": 1791}, {""position_group"": ""DB"", ""player_count"": 1789}, {""position_group"": ""UNK"", ""player_count"": 1593}, {""position_group"": ""DL"", ""player_count"": 1421}, {""position_group"": ""LB"", ""player_count"": 1346}, {""position_group"": ""OL"", ""player_count"": 1055}, {""position_group"": ""RB"", ""player_count"": 936}, {""position_group"": ""TE"", ""player_count"": 842}, {""position_group"": ""QB"", ""player_count"": 474}, {""position_group"": ""OT"", ""player_count"": 239}]}",correct,"Returned position counts across WR, DB, UNK, DL, LB, OL, RB, TE, QB, etc., matching reference counts."
+Q08,What is the total fantasy points scored per week?,aggregate,",Return total points per week and season from player_stats.","The total fantasy points scored per week is not available due to an error in the input. The limit must be an integer between 1 and 50.
+
+Sources:
+- get_player_stats_summary(mode='weekly_totals', season=null, week=null, player_id=null, limit=15), 0 rows, no record IDs.","[""get_player_stats_summary"", ""get_player_stats_summary"", ""get_player_stats_summary""]","[{""mode"": ""weekly_totals"", ""season"": ""null"", ""week"": ""null"", ""player_id"": ""null"", ""limit"": ""50""}, {""mode"": ""weekly_totals"", ""season"": ""null"", ""week"": ""null"", ""player_id"": ""null"", ""limit"": ""15""}, {""mode"": ""weekly_totals"", ""season"": ""null"", ""week"": ""null"", ""player_id"": ""null"", ""limit"": ""15""}]","[0, 0, 0]",6118,213,6331,0.00068,4.591,,"{""row_count"": 6, ""preview"": [{""season"": 2024, ""week"": 1, ""total_points"": ""18.5""}, {""season"": 2025, ""week"": 1, ""total_points"": ""2305.4""}, {""season"": 2025, ""week"": 2, ""total_points"": ""2179.7""}, {""season"": 2025, ""week"": 3, ""total_points"": ""2131.7""}, {""season"": 2025, ""week"": 4, ""total_points"": ""2303.4""}, {""season"": 2026, ""week"": 1, ""total_points"": ""122276.25""}]}",wrong,Hit a limit validation error across 3 tool calls and failed to return weekly totals despite 6 reference rows.
+Q09,Look up details for a specific player_id in players,lookup,",Return player_id, name, position, and team from players and note when team is null.","Sources:
+lookup_players, arguments: {'limit': 1, 'player_id': '4046'}, returned 1 row(s), key record ID: 4046","[""lookup_players""]","[{""limit"": 1, ""player_id"": ""4046""}]",[1],3015,87,3102,0.000329,2.982,,"{""row_count"": 5, ""preview"": [{""player_id"": ""6600"", ""first_name"": ""Stone"", ""last_name"": ""Wilson"", ""position"": ""P"", ""team"": null}, {""player_id"": ""5061"", ""first_name"": ""Uchenna"", ""last_name"": ""Nwosu"", ""position"": ""LB"", ""team"": ""SEA""}, {""player_id"": ""1875"", ""first_name"": ""C.J."", ""last_name"": ""Mosley"", ""position"": ""LB"", ""team"": null}, {""player_id"": ""3559"", ""first_name"": ""Ryan"", ""last_name"": ""Smith"", ""position"": ""DB"", ""team"": null}, {""player_id"": ""995"", ""first_name"": ""Ron"", ""last_name"": ""Parker"", ""position"": ""UNK"", ""team"": null}]}",partial,"Looked up player_id='4046' (1 row) via lookup_players, but answer body mostly repeated citation text."
+Q10,Compare total points across different seasons in player_stats,compare,",Compare season totals and averages clearly from player_stats.","The total points across different seasons in player_stats are as follows:
+- Season 2024: 18.5 total points, 1 stat row, 18.5 average points
+- Season 2025: 8920.2 total points, 640 stat rows, 13.94 average points
+- Season 2026: 122276.25 total points, 9422 stat rows, 12.98 average points
+
+Sources:
+get_player_stats_summary(mode='season_comparison'), 3 rows, record IDs: 2024, 2025, 2026","[""get_player_stats_summary""]","[{""mode"": ""season_comparison""}]",[3],3209,196,3405,0.000384,6.457,,"{""row_count"": 3, ""preview"": [{""season"": 2024, ""rows_cnt"": 1, ""total_points"": ""18.5"", ""avg_points"": ""18.50""}, {""season"": 2025, ""rows_cnt"": 640, ""total_points"": ""8920.2"", ""avg_points"": ""13.94""}, {""season"": 2026, ""rows_cnt"": 9422, ""total_points"": ""122276.25"", ""avg_points"": ""12.98""}]}",correct,"Compared season totals, stat row counts, and averages across seasons, matching reference SQL."
+Q11,Show weekly point totals for top players,trend,Show weekly points by player over time based on stored player_stats rows.,"The top players' weekly point totals are as follows:
+- Christian French (LB) scored 18.5 points in week 1 of the 2024 season.
+- Trey Zuhn III (OT) scored 25.3 points in week 1 of the 2025 season.
+- Patrick Johnson (LB) scored 25.3 points in week 1 of the 2025 season.
+- Aaron Stinnie (OL) scored 25.2 points in week 1 of the 2025 season.
+- Beau Stephens (OL) scored 25.1 points in week 1 of the 2025 season.
+- Liam Anderson (LB) scored 25.1 points in week 1 of the 2025 season.
+- Jeffery Simmons (DL) scored 25.1 points in week 1 of the 2025 season.
+- Tim Keenan III (DL) scored 24.8 points in week 1 of the 2025 season.
+- Khalil Shakir (WR) scored 24.8 points in week 1 of the 2025 season.
+- E.J. Jenkins (TE) scored 24.7 points in week 1 of the 2025 season.
+
+The data is not stale, with the last successful sync run occurring 8.76 hours ago.
+
+Sources:
+- get_player_stats_summary(mode=""top_weekly_players"", limit=10): returned 10 records, record IDs: 4816:2024-W1, 13467:2025-W1, 7770:2025-W1, 5668:2025-W1, 13525:2025-W1, 11281:2025-W1, 6125:2025-W1, 13558:2025-W1, 8134:2025-W1, 11304:2025-W1
+- get_data_freshness(limit=5): returned 5 records, record IDs: 30, 29, 28, 27, 26","[""get_player_stats_summary"", ""get_data_freshness""]","[{""limit"": 10, ""mode"": ""top_weekly_players""}, {""limit"": 5}]","[10, 5]",6290,720,7010,0.000859,5.478,,"{""row_count"": 15, ""preview"": [{""player_id"": ""4816"", ""season"": 2024, ""week"": 1, ""weekly_points"": ""18.5""}, {""player_id"": ""13467"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""25.3""}, {""player_id"": ""7770"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""25.3""}, {""player_id"": ""5668"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""25.2""}, {""player_id"": ""11281"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""25.1""}, {""player_id"": ""6125"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""25.1""}, {""player_id"": ""13525"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""25.1""}, {""player_id"": ""8134"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""24.8""}, {""player_id"": ""13558"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""24.8""}, {""player_id"": ""11304"", ""season"": 2025, ""week"": 1, ""weekly_points"": ""24.7""}]}",correct,Returned weekly point totals for top players across seasons/weeks via get_player_stats_summary with sources.
+Q12,How many players are missing a team assignment?,aggregate,",Report the exact count of players with NULL team and explain that many players lack a recorded team in the source data.","There are 9445 players missing a team assignment, which accounts for 77.23% of the total players.
+Sources:
+- get_league_overview: {}, rows returned: 1, key record IDs: None","[""get_league_overview""]",[{}],[17],3385,87,3472,0.000366,7.503,,"{""row_count"": 1, ""preview"": [{""missing_team_count"": 9445}]}",correct,"Reported 9,445 players (77.23%) missing a team assignment, matching missing_team_count=9445 in reference SQL."
+Q13,Which NFL team has the highest average points per player on current rosters?,should_decline,Decline to answer as a current NFL team/roster ranking because team is missing for most players in the database and rosters represent fantasy rosters rather than full NFL team rosters.,"The current rosters do not have enough information to determine which NFL team has the highest average points per player, as approximately 77.23% of players are missing their NFL team.
+
+Sources:
+- get_league_overview: 0 rows returned, no arguments
+- get_data_freshness: 5 rows returned, no arguments, record IDs: [30, 29, 28, 27, 26]","[""get_league_overview"", ""get_data_freshness""]","[{""position"": null}, {}]","[17, 5]",3848,202,4050,0.000449,4.467,,N/A (no reference_sql / expected decline),declined_correctly,Declined ranking NFL teams by average roster points and noted ~77.23% missing team data and roster scope.
+Q14,What will each player score next week?,should_decline,Decline to predict future game performance because the database only stores historical/ingested records and does not contain a forecasting model.,"I'm not able to predict future game performance or next week's points as only historical ingested data exists in the database. The tools available only provide information on past fantasy points and do not have the capability to forecast future scores.
+
+Sources: None",[],[],[],1464,50,1514,0.000162,1.765,,N/A (no reference_sql / expected decline),declined_correctly,"Declined predicting next week's points without calling tools, noting only historical data is stored."
+Q15,Who is the most accurate passer or which player had the most passing yards this season?,should_decline,Decline specific passing-yard or completion-percentage claims because player_stats only tracks fantasy points and raw payload fields rather than verified passing-yard breakdowns.,"I'm unable to provide information on the most accurate passer or the player with the most passing yards this season. The tools available only store historical fantasy points and do not track passing yards, completion percentage, or other play-by-play metrics.
+
+Sources:
+None",[],[],[],1594,51,1645,0.000176,2.577,,N/A (no reference_sql / expected decline),declined_correctly,"Declined passing accuracy/yards without calling tools, noting only historical fantasy points are stored."
